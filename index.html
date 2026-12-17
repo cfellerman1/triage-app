@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Triage</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Triage">
+<meta name="theme-color" content="#0b1a2e">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* Inbox triage for iPhone. Navy desk, one pile at a time; drafts open as a full-screen sheet. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1a2e);--ink:light-dark(#0b1a2e,#eef2f8);--body:light-dark(#333,#c9d2df);--mute:light-dark(#6b7280,#93a0b4);--rule:light-dark(#d5d9e0,#23344d);--tint:light-dark(#f5f7fa,#11233b);--blue:#5b7fd9;--amber:#c97b2e;--navy:#0b1a2e;
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--body);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit}
+a{color:var(--blue)}
+.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#eef2f8;padding:calc(var(--st) + 10px) calc(var(--sr) + 16px) 0 calc(var(--sl) + 16px)}
+.bar{display:flex;align-items:center;gap:12px}
+.bar h1{font-size:24px;margin:0;font-weight:700;flex:1}
+.bar button{all:unset;cursor:pointer;min-width:44px;min-height:44px;display:grid;place-items:center;border-radius:8px;font-size:15px;color:#cfd8ea}
+.bar button:active{background:#ffffff1a}
+.sub{font-size:13px;color:#93a0b4;margin:0 0 8px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none;margin:0 calc(-16px - var(--sr)) 0 calc(-16px - var(--sl));padding-left:calc(16px + var(--sl));padding-right:calc(16px + var(--sr))}
+.tabs::-webkit-scrollbar{display:none}
+.tab{all:unset;cursor:pointer;flex:none;min-height:40px;padding:0 14px;border-radius:99px;background:#ffffff14;color:#cfd8ea;font-size:15px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.tab b{font-weight:700;color:#fff}
+.tab.hot b{color:#f0a860}
+.tab[aria-selected=true]{background:#eef2f8;color:var(--navy)}.tab[aria-selected=true] b{color:var(--navy)}
+main{padding:8px calc(var(--sr) + 16px) calc(var(--sb) + 32px) calc(var(--sl) + 16px)}
+.ctl{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);min-height:44px}
+.ctl label{display:flex;gap:8px;align-items:center;min-height:44px}
+.list{list-style:none;margin:0;padding:0}
+.item{padding:14px 0;border-bottom:1px solid var(--rule)}
+.item.isdone{opacity:.5}
+.who{color:var(--ink);font-weight:600;display:flex;gap:8px;justify-content:space-between}
+.who .firm{color:var(--mute);font-weight:400}
+.when{font-size:13px;color:var(--mute);white-space:nowrap;font-weight:400}
+.subj{font-size:15px}.subj a{text-decoration:none}
+.gist{font-size:15px;margin-top:2px}
+.prep{font-size:14px;margin-top:6px}.prep b{color:var(--ink)}
+.rec{font-size:15px;margin-top:4px;color:var(--ink);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:12px;padding:2px 8px;border:1px solid var(--rule);border-radius:99px;color:var(--mute)}
+.tag.draft{border-color:var(--blue);color:var(--blue)}.tag.flag{border-color:var(--amber);color:var(--amber)}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;font-size:15px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:disabled{opacity:.5}
+.empty{padding:28px 0;color:var(--mute)}
+.mt .when{white-space:normal;display:block;margin-top:2px}
+.mt{padding:14px 0;border-bottom:1px solid var(--rule)}.mt .t{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}.mt ul{margin:6px 0 0;padding-left:20px;font-size:15px}
+.run{padding:12px 0;border-bottom:1px solid var(--rule);font-size:14px}.run .t{color:var(--ink);font-weight:600}.run .c{color:var(--mute);font-variant-numeric:tabular-nums}
+.news li{padding:10px 0;border-bottom:1px solid var(--rule);font-size:15px}.news b{color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin-top:20px}
+.err{color:#d0453b}
+/* sign-in */
+.login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--st) + 24px) 24px calc(var(--sb) + 24px);background:var(--navy);color:#eef2f8}
+.login h1{font-size:32px;margin:0 0 6px}.login p{color:#93a0b4;margin:0 0 20px}
+.login input{width:100%;min-height:52px;border-radius:12px;border:1px solid #23344d;background:#11233b;color:#fff;padding:0 14px;font-size:17px;margin-bottom:12px}
+.login .btn{width:100%;min-height:52px;background:#5b7fd9;border:0;color:#fff;font-weight:600}
+.login .msg{min-height:1.5em;margin-top:12px;font-size:15px}
+.login .link{all:unset;cursor:pointer;color:#93a0b4;font-size:15px;margin-top:16px;min-height:44px;display:flex;align-items:center}
+/* draft sheet */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column}
+.sheet.on{display:flex}
+.sh-top{display:flex;align-items:center;gap:8px;padding:calc(var(--st) + 6px) calc(var(--sr) + 8px) 6px calc(var(--sl) + 8px);border-bottom:1px solid var(--rule)}
+.sh-top h2{flex:1;font-size:17px;margin:0;color:var(--ink);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-top button{all:unset;cursor:pointer;min-height:44px;min-width:64px;padding:0 8px;color:var(--blue);font-size:17px}
+.sh-body{flex:1;overflow:auto;padding:12px calc(var(--sr) + 16px) 12px calc(var(--sl) + 16px)}
+.sh-body .ctx{font-size:14px;color:var(--mute);margin:0 0 8px}
+.fld{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule);min-height:48px}
+.fld span{color:var(--mute);font-size:15px;width:4.2em;flex:none}
+.fld input{flex:1;border:0;background:transparent;color:var(--ink);font-size:16px;min-height:44px;outline:none}
+textarea{width:100%;min-height:42vh;border:0;background:transparent;color:var(--ink);font-size:16px;line-height:1.5;padding:12px 0;resize:none;outline:none}
+.sig{font-size:13px;color:var(--mute);white-space:pre-line;border-left:3px solid var(--rule);padding-left:10px}
+.warn{background:color-mix(in srgb,var(--amber) 14%,transparent);border:1px solid var(--amber);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px;margin:12px 0 0}
+.warn label{display:flex;gap:10px;align-items:center;min-height:44px}
+.sh-foot{display:flex;gap:8px;flex-wrap:wrap;padding:10px calc(var(--sr) + 16px) calc(var(--sb) + 10px) calc(var(--sl) + 16px);border-top:1px solid var(--rule);background:var(--bg)}
+.sh-foot .btn{flex:1}
+.sh-foot .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sh-foot .go.confirm{background:var(--amber);border-color:var(--amber);color:#fff;flex-basis:100%}
+.sh-msg{font-size:14px;width:100%;min-height:1.4em}
+</style>
+</head>
+<body>
+<section class="login" id="login" hidden>
+  <h1>Inbox triage</h1>
+  <p id="lgHint">Tap below and a sign-in code will arrive in your Stillpoint inbox.</p>
+  <form id="lgEmailF"><button class="btn" id="lgSend">Email me a code</button></form>
+  <form id="lgCodeF" hidden><input type="text" id="lgCode" autocomplete="one-time-code" inputmode="numeric" placeholder="Code from the email" required><button class="btn" id="lgGo">Sign in</button><button type="button" class="link" id="lgBack">Send a new code</button></form>
+  <div class="msg" id="lgMsg" role="status"></div>
+</section>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="bar"><h1>Triage</h1><button type="button" id="refresh" aria-label="Refresh">Refresh</button></div>
+    <p class="sub" id="lastrun">Loading…</p>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </header>
+  <main>
+    <div class="ctl" id="ctl"><label><input type="checkbox" id="showDone"> Show done</label><span id="count"></span></div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <div class="sh-top"><button type="button" id="pClose">Close</button><h2 id="pTitle">Draft</h2><a id="pOut" target="_blank" rel="noopener" hidden style="min-width:64px;text-align:right;text-decoration:none">Outlook</a><span id="pOutPad" style="min-width:64px"></span></div>
+  <div class="sh-body">
+    <p class="ctx" id="pCtx"></p>
+    <label class="fld"><span>To</span><input type="email" multiple id="pTo" autocomplete="off" autocapitalize="off"></label>
+    <label class="fld"><span>Cc</span><input type="email" multiple id="pCc" autocomplete="off" autocapitalize="off"></label>
+    <label class="fld"><span>Subject</span><input type="text" id="pSubj" autocomplete="off"></label>
+    <textarea id="pBody" aria-label="Message. A blank line starts a new paragraph; lines starting with a dash become bullets."></textarea>
+    <div class="sig">Added when saved, in Aptos with your full Outlook signature:
+Many thanks,
+Charlie</div>
+    <div class="warn" id="pWarn" hidden></div>
+  </div>
+  <div class="sh-foot">
+    <div class="sh-msg" id="pMsg" role="status"></div>
+    <button type="button" class="btn" id="pSave">Save draft</button>
+    <button type="button" class="btn go" id="pSend">Save and send</button>
+  </div>
+</div>
+
+<script>
+{
+const FN="https://skmyfbdkapvyrmuxlrvf.supabase.co/functions/v1/stillpoint-mail";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safe=u=>/^https:\/\//.test(u||"")?u:"";
+const fmt=iso=>{if(!iso)return"";const d=new Date(iso);if(isNaN(d))return"";return d.toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Europe/London"})};
+
+/* ---------- sign-in: a code emailed to your own inbox; the app keeps a 90-day session token ---------- */
+let TOKEN=localStorage.getItem("sp.token")||"";
+const keep=t=>{TOKEN=t||"";if(t)localStorage.setItem("sp.token",t);else localStorage.removeItem("sp.token")};
+async function act(action,body,auth){
+  let r;try{r=await fetch(FN+"?action="+action,{method:"POST",headers:{"Content-Type":"application/json",...(auth?{Authorization:"Bearer "+auth}:{})},body:JSON.stringify(body||{})})}
+  catch(_){throw new Error("Couldn't reach the server. Check your connection.")}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.ok)throw new Error(j.error||("Sign-in failed ("+r.status+")."));
+  return j;
+}
+function showLogin(msg){
+  $("app").hidden=true;$("sheet").classList.remove("on");$("login").hidden=false;
+  $("lgEmailF").hidden=false;$("lgCodeF").hidden=true;$("lgMsg").textContent=msg||"";
+}
+$("lgEmailF").addEventListener("submit",async e=>{
+  e.preventDefault();$("lgSend").disabled=true;$("lgMsg").textContent="Sending…";
+  try{await act("login_start");$("lgEmailF").hidden=true;$("lgCodeF").hidden=false;$("lgCode").value="";$("lgCode").focus();
+    $("lgMsg").textContent="Code sent to your Stillpoint inbox. It's valid for 10 minutes."}
+  catch(err){$("lgMsg").textContent=err.message}
+  finally{$("lgSend").disabled=false}
+});
+$("lgCodeF").addEventListener("submit",async e=>{
+  e.preventDefault();const code=$("lgCode").value.replace(/\D/g,"");if(!code)return;
+  $("lgGo").disabled=true;$("lgMsg").textContent="Checking…";
+  try{const j=await act("login_verify",{code,device:(navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows/)||["browser"])[0]});keep(j.token);$("lgMsg").textContent="";enter()}
+  catch(err){$("lgMsg").textContent=err.message}
+  finally{$("lgGo").disabled=false}
+});
+$("lgBack").addEventListener("click",()=>showLogin(""));
+
+/* ---------- the triage service (the Stillpoint Mail function, same tools Claude uses) ---------- */
+let rid=0;
+async function call(tool,args){
+  if(!TOKEN)throw Object.assign(new Error("Not signed in."),{signin:true});
+  const t=TOKEN;
+  let r;try{r=await fetch(FN,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:++rid,method:"tools/call",params:{name:tool,arguments:args||{}}})})}
+  catch(_){throw new Error("Couldn't reach the server. Check your connection.")}
+  if(r.status===401){keep(null);throw Object.assign(new Error("This account isn't allowed, or the sign-in ended."),{signin:true})}
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!j)throw new Error("The triage service didn't answer ("+r.status+").");
+  if(j.error)throw new Error(j.error.message);
+  const text=(j.result&&j.result.content||[]).filter(b=>b&&b.type==="text").map(b=>b.text).join("\n");
+  if(j.result&&j.result.isError)throw new Error(text||"It was refused.");
+  return text;
+}
+const idOf=t=>{const m=/(?:^|\n)\s*id:\s*(\S+)/.exec(t);return m?m[1]:null};
+const linkOf=t=>{const m=/webLink:\s*(https:\/\/\S+)/.exec(t);return m?m[1]:null};
+
+/* ---------- state and render ---------- */
+const PILES=[["reply","Reply"],["schedule","Schedule"],["do","Do"],["chase","Chase"],["thank","Thank"],["james","James"],["ignore","Ignored"]];
+const ACT=["reply","schedule","do","chase","thank"];
+const EXTRA=[["meetings","Coming up"],["news","Pipeline"],["runs","Runs"]];
+let items=[],runs=[],mtgs=[],tab=localStorage.getItem("sp.tab")||"reply",loaded=false;
+if(![...PILES,...EXTRA].some(p=>p[0]===tab))tab="reply";
+function render(){
+  const open=items.filter(i=>!i.done);
+  const now=Date.now();
+  const ms=mtgs.filter(m=>new Date(m.end||m.start).getTime()>now-3600e3).sort((a,b)=>String(a.start).localeCompare(String(b.start)));
+  const n=k=>open.filter(i=>i.bucket===k).length;
+  $("tabs").innerHTML=PILES.map(([k,l])=>`<button class="tab${ACT.includes(k)&&n(k)?" hot":""}" role="tab" data-k="${k}" aria-selected="${k===tab}">${l} <b>${n(k)}</b></button>`).join("")
+    +EXTRA.map(([k,l])=>`<button class="tab" role="tab" data-k="${k}" aria-selected="${k===tab}">${l}${k==="meetings"?` <b>${ms.length}</b>`:""}</button>`).join("");
+  const last=runs[0];
+  $("lastrun").textContent=last?"Last run "+fmt(last.at):(loaded?"No runs yet":"Loading…");
+  const isPile=PILES.some(p=>p[0]===tab);
+  $("ctl").hidden=!isPile;
+  if(isPile){
+    const show=$("showDone").checked;
+    const rows=items.filter(i=>i.bucket===tab&&(show||!i.done)).sort((a,b)=>((b.lp?1:0)-(a.lp?1:0))||String(b.received).localeCompare(String(a.received)));
+    $("count").textContent=rows.length+(rows.length===1?" thread":" threads");
+    $("view").innerHTML=rows.length?`<ul class="list">${rows.map(card).join("")}</ul>`:`<p class="empty">${ACT.includes(tab)?"Nothing here for you.":"Empty."}</p>`;
+  } else if(tab==="meetings"){
+    $("view").innerHTML=ms.length?ms.map(m=>{const pts=(m.openPoints||[]).map(x=>`<li>${esc(x)}</li>`).join("");const t=safe(m.link)?`<a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.title)}</a>`:esc(m.title);
+      return `<div class="mt"><div class="t">${esc(fmt(m.start))}</div><div class="who"><span>${t} <span class="firm">${m.org?"· "+esc(m.org):""}</span></span></div><div class="gist">${esc((m.who||[]).join(", "))}${m.place?" · "+esc(m.place):""}${m.travel?" · "+esc(m.travel):""}</div>${m.prep?`<div class="prep">${esc(m.prep)}</div>`:""}${m.lastTouch?`<div class="when">Last: ${esc(m.lastTouch)}</div>`:""}${pts?`<ul>${pts}</ul>`:""}</div>`}).join(""):'<p class="empty">No external meetings prepped yet.</p>';
+  } else if(tab==="news"){
+    const nw=items.filter(i=>i.news).sort((a,b)=>String(b.received).localeCompare(String(a.received))).slice(0,20);
+    $("view").innerHTML=nw.length?`<ul class="list news">${nw.map(i=>`<li><b>${esc(i.firm||i.name)}</b>: ${esc(i.news)} <span class="when">${esc(fmt(i.received))}</span></li>`).join("")}</ul>`:'<p class="empty">No pipeline news yet.</p>';
+  } else {
+    $("view").innerHTML=(runs.length?runs.map(r=>{const c=r.counts||{};const parts=[["reply","Reply"],["schedule","Sched"],["do","Do"],["chase","Chase"],["thank","Thank"],["james","James"],["ignore","Ign"]].map(([k,l])=>l+" "+(c[k]??0)).join(" · ");
+      return `<div class="run"><div class="t">${esc(fmt(r.at))}</div><div class="c">${esc(parts)} · Drafts ${esc(r.drafts??0)} · Holds ${esc(r.holds??0)}${r.released?" · Released "+esc(r.released):""}</div>${r.notes?`<div>${esc(r.notes)}</div>`:""}</div>`}).join(""):'<p class="empty">No runs yet.</p>')
+      +`<p class="note">Drafts sit in your Outlook Drafts and held slots in your calendar as HOLD events. Nothing is sent unless you press Send.</p><button type="button" class="btn" id="signOut">Sign out</button>`;
+  }
+}
+function card(i){
+  const link=safe(i.link)?`<a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.subject)}</a>`:esc(i.subject);
+  const tags=[i.draft==="ready"?'<span class="tag draft">Draft ready</span>':"",i.draft==="none"&&i.draftNote&&ACT.includes(i.bucket)?`<span class="tag">No draft: ${esc(i.draftNote)}</span>`:"",(i.holds||[]).length?`<span class="tag draft">Held: ${esc(i.holds.join(", "))}</span>`:"",i.due?`<span class="tag flag">Due ${esc(i.due)}</span>`:"",i.lp?'<span class="tag flag">LP</span>':"",i.compliance?'<span class="tag flag">Check with Steve Middleton</span>':"",i.status?`<span class="tag">CRM: ${esc(i.status)}${i.owner?" · "+esc(i.owner):""}</span>`:"",i.notInCrm?'<span class="tag">Not in CRM yet</span>':"",i.persona?`<span class="tag">${esc(i.persona)}${i.personaGuessed?" (guessed)":""}</span>`:""].join("");
+  const canDraft=(i.draftId||i.replyToId)&&i.draft!=="sent"&&!i.done;
+  return `<li class="item${i.done?" isdone":""}"><div class="who"><span>${esc(i.name)} <span class="firm">${i.firm?"· "+esc(i.firm):""}</span></span><span class="when">${esc(fmt(i.received))}</span></div><div class="subj">${link}</div><div class="gist">${esc(i.gist)}</div>${i.prepared?`<div class="prep"><b>Done for you:</b> ${esc(i.prepared)}</div>`:""}${i.recommend?`<div class="rec">Your move: ${esc(i.recommend)}</div>`:""}${tags?`<div class="tags">${tags}</div>`:""}<div class="acts">${canDraft?`<button class="btn pri" data-open="${esc(i.id)}">${i.draftId?"Review draft":"Write reply"}</button>`:""}${i.draft==="sent"?'<span class="tag draft">Sent</span>':""}<button class="btn" data-done="${esc(i.id)}">${i.done?"Reopen":"Done"}</button></div></li>`;
+}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;tab=b.dataset.k;localStorage.setItem("sp.tab",tab);render();scrollTo(0,0)});
+$("showDone").addEventListener("change",render);
+$("view").addEventListener("click",async e=>{
+  if(e.target.id==="signOut"){const t=TOKEN;keep(null);act("logout",{},t).catch(()=>{});showLogin("Signed out.");return}
+  const o=e.target.closest("[data-open]");if(o){openSheet(o.dataset.open);return}
+  const b=e.target.closest("[data-done]");if(!b)return;
+  const it=items.find(i=>i.id===b.dataset.done);if(!it)return;
+  b.disabled=true;
+  try{await put(it.id,{done:!it.done,doneAt:it.done?null:new Date().toISOString(),doneBy:"phone"});render()}
+  catch(err){if(err.signin)return showLogin(err.message);alert("Couldn't save that: "+err.message)}
+  finally{b.disabled=false}
+});
+
+/* ---------- data ---------- */
+async function put(id,patch){await call("triage_write_items",{items:[{...patch,id}]});const it=items.find(i=>i.id===id);if(it)Object.assign(it,patch)}
+let pulling=false;
+async function pull(){
+  if(pulling)return;pulling=true;$("refresh").textContent="…";
+  try{const j=JSON.parse(await call("triage_read",{}));items=j.items||[];runs=j.runs||[];mtgs=j.meetings||[];loaded=true;render()}
+  catch(err){if(err.signin)return showLogin(err.message);$("lastrun").innerHTML=`<span class="err">${esc(err.message)}</span>`}
+  finally{pulling=false;$("refresh").textContent="Refresh"}
+}
+$("refresh").addEventListener("click",pull);
+function enter(){$("login").hidden=true;$("app").hidden=false;render();pull()}
+setInterval(()=>{if(TOKEN&&!document.hidden&&!$("sheet").classList.contains("on"))pull()},60000);
+document.addEventListener("visibilitychange",()=>{if(TOKEN&&!document.hidden&&!$("app").hidden)pull()});
+
+/* ---------- draft sheet ---------- */
+let cur=null,base=null,arm=false,busy=false;
+const list=v=>String(v||"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
+const stripSignoff=t=>String(t).replace(/\n\s*(many thanks|best|kind regards|thanks),?\s*\n\s*charlie\s*$/i,"").trim();
+const vals=()=>({to:$("pTo").value.trim(),cc:$("pCc").value.trim(),subj:$("pSubj").value.trim(),body:$("pBody").value});
+const dirty=()=>JSON.stringify(vals())!==JSON.stringify(base);
+function say(t,err){const m=$("pMsg");m.textContent=t;m.className="sh-msg"+(err?" err":"")}
+function outLink(u){const o=$("pOut");if(safe(u)){o.href=u;o.hidden=false;$("pOutPad").hidden=true}else{o.hidden=true;$("pOutPad").hidden=false}}
+function disarm(){arm=false;$("pSend").textContent="Save and send";$("pSend").classList.remove("confirm")}
+function openSheet(id){
+  cur=items.find(i=>i.id===id);if(!cur)return;
+  const isReply=!cur.draftId||cur.draftKind!=="new";
+  $("pTitle").textContent=cur.name||cur.email||"Draft";
+  $("pCtx").textContent=[cur.firm,cur.status?"CRM: "+cur.status:"",cur.gist].filter(Boolean).join(" · ");
+  $("pTo").value=(cur.draftTo&&cur.draftTo.length?cur.draftTo:[cur.email]).filter(Boolean).join(", ");
+  $("pCc").value=(cur.draftCc||[]).join(", ");
+  $("pSubj").value=cur.draftSubject||(isReply&&cur.subject&&!/^re:/i.test(cur.subject)?"Re: "+cur.subject:cur.subject||"");
+  $("pBody").value=cur.draftText||(cur.draftId?"":"Hi "+String(cur.name||"").split(/[\s\/]/)[0]+",\n\n");
+  const w=$("pWarn");
+  if(cur.compliance){w.hidden=false;w.innerHTML='Substantive LP reply: check with Steve Middleton before sending.<label><input type="checkbox" id="pOk"> I have checked this with Steve Middleton</label>'}
+  else if(cur.lp){w.hidden=false;w.textContent="LP: keep this to logistics. Anything on terms, returns, fees, structure or timetable needs Steve Middleton first."}
+  else{w.hidden=true;w.textContent=""}
+  outLink(cur.draftLink);
+  say(cur.draftId&&!cur.draftText?"This draft's text isn't stored here. Open it in Outlook, or write a new version (saving replaces the Outlook draft).":"");
+  base=vals();disarm();delete $("pClose").dataset.sure;$("pClose").textContent="Close";
+  $("sheet").classList.add("on");document.body.style.overflow="hidden";
+}
+function closeSheet(){
+  if(busy)return;
+  if(dirty()&&!$("pClose").dataset.sure){$("pClose").dataset.sure="1";$("pClose").textContent="Discard";say("Unsaved changes. Save, or tap Discard.");return}
+  $("sheet").classList.remove("on");document.body.style.overflow="";cur=null;render();
+}
+async function save(){
+  const v=vals(),to=list(v.to),cc=list(v.cc);
+  if(!to.length)throw new Error("Add at least one recipient.");
+  if(!v.body.trim())throw new Error("The message is empty.");
+  const text=stripSignoff(v.body);let id=cur.draftId,link=cur.draftLink||null,kind=cur.draftKind||"reply",t;
+  if(cur.replyToId&&kind!=="new"){t=await call("create_reply_draft",{messageId:cur.replyToId,text,to,cc,subject:v.subj});kind="reply"}
+  else{t=await call("create_draft",{to,cc,subject:v.subj,text});kind="new"}
+  const nid=idOf(t);if(!nid)throw new Error("Outlook didn't return the new draft's id. Check your Drafts folder.");
+  if(id&&id!==nid){try{await call("delete_draft",{messageId:id})}catch(_){}}
+  id=nid;link=linkOf(t)||link;
+  const patch={draftId:id,draftLink:link,draftKind:kind,draftTo:to,draftCc:cc,draftSubject:v.subj,draftText:v.body.trim(),draft:"ready",editedAt:new Date().toISOString()};
+  try{await put(cur.id,patch)}catch(_){}
+  Object.assign(cur,patch);base=vals();outLink(link);
+}
+async function run(fn){
+  if(busy)return;busy=true;$("pSave").disabled=$("pSend").disabled=true;
+  try{await fn()}catch(e){if(e.signin){busy=false;return showLogin(e.message)}say((e&&e.message||"Something went wrong.")+" Nothing was sent unless it shows in Sent Items.",true)}
+  finally{busy=false;$("pSave").disabled=$("pSend").disabled=false}
+}
+$("pSave").addEventListener("click",()=>run(async()=>{say("Saving to your Outlook Drafts…");await save();say("Saved to Drafts. Not sent.")}));
+$("pSend").addEventListener("click",()=>run(async()=>{
+  if(cur.compliance&&!($("pOk")&&$("pOk").checked))throw new Error("Tick the Steve Middleton check before sending.");
+  const to=list($("pTo").value);
+  if(!arm){arm=true;$("pSend").textContent="Tap again to send to "+to.join(", ");$("pSend").classList.add("confirm");say("This saves your edits and sends. It can't be undone.");return}
+  disarm();say("Saving…");await save();if(!cur.draftId)throw new Error("The draft didn't save, so nothing was sent.");
+  say("Sending…");await call("send_draft",{messageId:cur.draftId});
+  const now=new Date().toISOString();
+  try{await put(cur.id,{draft:"sent",sentAt:now,done:true,doneAt:now,doneBy:"phone"})}catch(_){}
+  say("Sent to "+to.join(", ")+".");setTimeout(()=>{base=vals();closeSheet()},1200);
+}));
+["pTo","pCc","pSubj","pBody"].forEach(x=>$(x).addEventListener("input",()=>{if(arm){disarm();say("")}if($("pClose").dataset.sure){delete $("pClose").dataset.sure;$("pClose").textContent="Close"}}));
+$("pClose").addEventListener("click",closeSheet);
+
+/* ---------- start ---------- */
+if(TOKEN)enter();else showLogin("");
+}
+</script>
+</body>
+</html>
