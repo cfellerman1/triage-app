@@ -72,7 +72,8 @@ main{padding:8px calc(var(--sr) + 16px) calc(var(--sb) + 32px) calc(var(--sl) + 
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column}
 .sheet.on{display:flex}
 .sh-top{display:flex;align-items:center;gap:8px;padding:calc(var(--st) + 6px) calc(var(--sr) + 8px) 6px calc(var(--sl) + 8px);border-bottom:1px solid var(--rule)}
-.sh-top h2{flex:1;font-size:17px;margin:0;color:var(--ink);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-top h2{flex:1;min-width:0;font-size:17px;margin:0;color:var(--ink);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-top a{flex:none;white-space:nowrap;color:var(--blue);font-size:17px;padding:0 4px}
 .sh-top button{all:unset;cursor:pointer;min-height:44px;min-width:64px;padding:0 8px;color:var(--blue);font-size:17px}
 .sh-body{flex:1;overflow:auto;padding:12px calc(var(--sr) + 16px) 12px calc(var(--sl) + 16px)}
 .sh-body .ctx{font-size:14px;color:var(--mute);margin:0 0 8px}
@@ -88,6 +89,17 @@ textarea{width:100%;min-height:42vh;border:0;background:transparent;color:var(--
 .sh-foot .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .sh-foot .go.confirm{background:var(--amber);border-color:var(--amber);color:#fff;flex-basis:100%}
 .sh-msg{font-size:14px;width:100%;min-height:1.4em}
+/* original email viewer */
+.sheet.mv{z-index:30}
+.mv-head{padding:10px calc(var(--sr) + 16px) 8px calc(var(--sl) + 16px);border-bottom:1px solid var(--rule);font-size:14px;color:var(--mute);max-height:38vh;overflow:auto}
+.mv-head .s{font-size:17px;font-weight:600;color:var(--ink);margin:0 0 6px}
+.mv-head .r{margin:2px 0;overflow-wrap:anywhere}.mv-head .r b{color:var(--ink);font-weight:600}
+.mv-head .att{margin-top:6px}
+.mv-bar{display:flex;gap:8px;align-items:center;margin-top:8px}
+.mv-bar .btn{min-height:36px;font-size:14px;flex:none;white-space:nowrap;padding:0 14px}
+.mv-frame{flex:1;width:100%;border:0;background:#fff;color-scheme:light}
+.mv-msg{padding:16px calc(var(--sr) + 16px) 16px calc(var(--sl) + 16px);font-size:15px}
+.ctx-act{all:unset;cursor:pointer;color:var(--blue);font-size:15px;min-height:44px;display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
@@ -115,6 +127,7 @@ textarea{width:100%;min-height:42vh;border:0;background:transparent;color:var(--
   <div class="sh-top"><button type="button" id="pClose">Close</button><h2 id="pTitle">Draft</h2><a id="pOut" target="_blank" rel="noopener" hidden style="min-width:64px;text-align:right;text-decoration:none">Outlook</a><span id="pOutPad" style="min-width:64px"></span></div>
   <div class="sh-body">
     <p class="ctx" id="pCtx"></p>
+    <button type="button" class="ctx-act" id="pOrig" hidden>Show original email</button>
     <label class="fld"><span>To</span><input type="email" multiple id="pTo" autocomplete="off" autocapitalize="off"></label>
     <label class="fld"><span>Cc</span><input type="email" multiple id="pCc" autocomplete="off" autocapitalize="off"></label>
     <label class="fld"><span>Subject</span><input type="text" id="pSubj" autocomplete="off"></label>
@@ -129,6 +142,13 @@ Charlie</div>
     <button type="button" class="btn" id="pSave">Save draft</button>
     <button type="button" class="btn go" id="pSend">Save and send</button>
   </div>
+</div>
+
+<div class="sheet mv" id="mv" role="dialog" aria-modal="true" aria-labelledby="mvTitle">
+  <div class="sh-top"><button type="button" id="mvClose">Close</button><h2 id="mvTitle">Email</h2><a id="mvOut" target="_blank" rel="noopener" hidden style="min-width:64px;text-align:right;text-decoration:none">Outlook</a><span id="mvOutPad" style="min-width:64px"></span></div>
+  <div class="mv-head" id="mvHead"></div>
+  <div class="mv-msg" id="mvMsg" role="status"></div>
+  <iframe class="mv-frame" id="mvFrame" title="Original email" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" hidden></iframe>
 </div>
 
 <script>
@@ -150,7 +170,7 @@ async function act(action,body,auth){
   return j;
 }
 function showLogin(msg){
-  $("app").hidden=true;$("sheet").classList.remove("on");$("login").hidden=false;
+  $("app").hidden=true;$("sheet").classList.remove("on");$("mv").classList.remove("on");$("login").hidden=false;
   $("lgEmailF").hidden=false;$("lgCodeF").hidden=true;$("lgMsg").textContent=msg||"";
 }
 $("lgEmailF").addEventListener("submit",async e=>{
@@ -221,17 +241,19 @@ function render(){
       +`<p class="note">Drafts sit in your Outlook Drafts and held slots in your calendar as HOLD events. Nothing is sent unless you press Send.</p><button type="button" class="btn" id="signOut">Sign out</button>`;
   }
 }
+const hasMail=i=>!!(i.replyToId||(/[?&]itemid=/i.test(i.link||"")&&!/path=\/calendar/i.test(i.link||"")));
 function card(i){
   const link=safe(i.link)?`<a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.subject)}</a>`:esc(i.subject);
   const tags=[i.draft==="ready"?'<span class="tag draft">Draft ready</span>':"",i.draft==="none"&&i.draftNote&&ACT.includes(i.bucket)?`<span class="tag">No draft: ${esc(i.draftNote)}</span>`:"",(i.holds||[]).length?`<span class="tag draft">Held: ${esc(i.holds.join(", "))}</span>`:"",i.due?`<span class="tag flag">Due ${esc(i.due)}</span>`:"",i.lp?'<span class="tag flag">LP</span>':"",i.compliance?'<span class="tag flag">Check with Steve Middleton</span>':"",i.status?`<span class="tag">CRM: ${esc(i.status)}${i.owner?" · "+esc(i.owner):""}</span>`:"",i.notInCrm?'<span class="tag">Not in CRM yet</span>':"",i.persona?`<span class="tag">${esc(i.persona)}${i.personaGuessed?" (guessed)":""}</span>`:""].join("");
   const canDraft=(i.draftId||i.replyToId)&&i.draft!=="sent"&&!i.done;
-  return `<li class="item${i.done?" isdone":""}"><div class="who"><span>${esc(i.name)} <span class="firm">${i.firm?"· "+esc(i.firm):""}</span></span><span class="when">${esc(fmt(i.received))}</span></div><div class="subj">${link}</div><div class="gist">${esc(i.gist)}</div>${i.prepared?`<div class="prep"><b>Done for you:</b> ${esc(i.prepared)}</div>`:""}${i.recommend?`<div class="rec">Your move: ${esc(i.recommend)}</div>`:""}${tags?`<div class="tags">${tags}</div>`:""}<div class="acts">${canDraft?`<button class="btn pri" data-open="${esc(i.id)}">${i.draftId?"Review draft":"Write reply"}</button>`:""}${i.draft==="sent"?'<span class="tag draft">Sent</span>':""}<button class="btn" data-done="${esc(i.id)}">${i.done?"Reopen":"Done"}</button></div></li>`;
+  return `<li class="item${i.done?" isdone":""}"><div class="who"><span>${esc(i.name)} <span class="firm">${i.firm?"· "+esc(i.firm):""}</span></span><span class="when">${esc(fmt(i.received))}</span></div><div class="subj">${link}</div><div class="gist">${esc(i.gist)}</div>${i.prepared?`<div class="prep"><b>Done for you:</b> ${esc(i.prepared)}</div>`:""}${i.recommend?`<div class="rec">Your move: ${esc(i.recommend)}</div>`:""}${tags?`<div class="tags">${tags}</div>`:""}<div class="acts">${canDraft?`<button class="btn pri" data-open="${esc(i.id)}">${i.draftId?"Review draft":"Write reply"}</button>`:""}${i.draft==="sent"?'<span class="tag draft">Sent</span>':""}${hasMail(i)?`<button class="btn" data-mail="${esc(i.id)}">Show email</button>`:""}<button class="btn" data-done="${esc(i.id)}">${i.done?"Reopen":"Done"}</button></div></li>`;
 }
 $("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;tab=b.dataset.k;localStorage.setItem("sp.tab",tab);render();scrollTo(0,0)});
 $("showDone").addEventListener("change",render);
 $("view").addEventListener("click",async e=>{
   if(e.target.id==="signOut"){const t=TOKEN;keep(null);act("logout",{},t).catch(()=>{});showLogin("Signed out.");return}
   const o=e.target.closest("[data-open]");if(o){openSheet(o.dataset.open);return}
+  const ml=e.target.closest("[data-mail]");if(ml){openMail(ml.dataset.mail);return}
   const b=e.target.closest("[data-done]");if(!b)return;
   const it=items.find(i=>i.id===b.dataset.done);if(!it)return;
   b.disabled=true;
@@ -251,7 +273,7 @@ async function pull(){
 }
 $("refresh").addEventListener("click",pull);
 function enter(){$("login").hidden=true;$("app").hidden=false;render();pull()}
-setInterval(()=>{if(TOKEN&&!document.hidden&&!$("sheet").classList.contains("on"))pull()},60000);
+setInterval(()=>{if(TOKEN&&!document.hidden&&!$("sheet").classList.contains("on")&&!$("mv").classList.contains("on"))pull()},60000);
 document.addEventListener("visibilitychange",()=>{if(TOKEN&&!document.hidden&&!$("app").hidden)pull()});
 
 /* ---------- draft sheet ---------- */
@@ -277,6 +299,7 @@ function openSheet(id){
   else if(cur.lp){w.hidden=false;w.textContent="LP: keep this to logistics. Anything on terms, returns, fees, structure or timetable needs Steve Middleton first."}
   else{w.hidden=true;w.textContent=""}
   outLink(cur.draftLink);
+  $("pOrig").hidden=!hasMail(cur);
   say(cur.draftId&&!cur.draftText?"This draft's text isn't stored here. Open it in Outlook, or write a new version (saving replaces the Outlook draft).":"");
   base=vals();disarm();delete $("pClose").dataset.sure;$("pClose").textContent="Close";
   $("sheet").classList.add("on");document.body.style.overflow="hidden";
@@ -318,6 +341,46 @@ $("pSend").addEventListener("click",()=>run(async()=>{
 }));
 ["pTo","pCc","pSubj","pBody"].forEach(x=>$(x).addEventListener("input",()=>{if(arm){disarm();say("")}if($("pClose").dataset.sure){delete $("pClose").dataset.sure;$("pClose").textContent="Close"}}));
 $("pClose").addEventListener("click",closeSheet);
+$("pOrig").addEventListener("click",()=>{if(cur)openMail(cur.id)});
+
+/* ---------- original email viewer ----------
+   The email is shown in a sandboxed frame: no scripts, no forms, and a content policy that
+   blocks anything from outside (tracking pixels, remote images) until you tap Load images.
+   Links open in Safari. */
+let mvItem=null,mvData=null,mvSeq=0;
+const ppl=a=>(a||[]).map(p=>p.name&&p.address?`${p.name} <${p.address}>`:(p.address||p.name)).join(", ");
+const kb=n=>n>=1e6?(n/1e6).toFixed(1)+" MB":Math.max(1,Math.round(n/1e3))+" KB";
+const REMOTE=/<img[^>]+src\s*=\s*["']?\s*(https?:)?\/\/|url\(\s*["']?\s*(https?:)?\/\//i;
+function frameDoc(d,remote){
+  let body=d.contentType==="html"?d.content:`<pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(d.content)}</pre>`;
+  body=body.replace(/(["'(])cid:([^"')\s]+)/gi,(m,q,id)=>d.inline&&d.inline[id]?q+d.inline[id]:m);
+  const csp=`default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:${remote?" https: http:":""}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light}body{margin:12px;font:16px/1.45 -apple-system,system-ui,sans-serif;color:#111;background:#fff;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}img{max-width:100%!important;height:auto!important}pre{white-space:pre-wrap}</style></head><body>${body}</body></html>`;
+}
+function showMail(remote){
+  const d=mvData,f=$("mvFrame");
+  $("mvHead").innerHTML=`<p class="s">${esc(d.subject||"(no subject)")}</p><p class="r"><b>From</b> ${esc(ppl([d.from]))}</p>${d.to.length?`<p class="r"><b>To</b> ${esc(ppl(d.to))}</p>`:""}${d.cc.length?`<p class="r"><b>Cc</b> ${esc(ppl(d.cc))}</p>`:""}<p class="r">${esc(fmt(d.received||d.sent))}</p>`
+    +(d.attachments.length?`<p class="r att"><b>Attached</b> ${d.attachments.map(x=>esc(x.name)+" ("+kb(x.size)+")").join(", ")}. Open in Outlook to download.</p>`:"")
+    +(d.truncated?'<p class="r err">This email is very long, so the end is cut off here. Open it in Outlook for all of it.</p>':"")
+    +(!remote&&d.contentType==="html"&&REMOTE.test(d.content)?'<div class="mv-bar"><button type="button" class="btn" id="mvImg">Load images</button><span>Blocked so the sender can\'t tell you opened it.</span></div>':"");
+  f.srcdoc=frameDoc(d,remote);f.hidden=false;$("mvMsg").hidden=true;
+}
+async function openMail(id){
+  const it=items.find(i=>i.id===id);if(!it)return;
+  mvItem=it;mvData=null;const seq=++mvSeq;
+  $("mvTitle").textContent=it.name||it.email||"Email";
+  const o=$("mvOut");if(safe(it.link)){o.href=it.link;o.hidden=false;$("mvOutPad").hidden=true}else{o.hidden=true;$("mvOutPad").hidden=false}
+  $("mvHead").innerHTML=`<p class="s">${esc(it.subject||"")}</p>`;
+  $("mvFrame").hidden=true;$("mvFrame").srcdoc="";$("mvMsg").hidden=false;$("mvMsg").className="mv-msg";$("mvMsg").textContent="Loading the email from Outlook…";
+  $("mv").classList.add("on");document.body.style.overflow="hidden";
+  try{const d=JSON.parse(await call("triage_message",{itemId:id}));if(seq!==mvSeq)return;mvData=d;
+    if(safe(d.webLink)){o.href=d.webLink;o.hidden=false;$("mvOutPad").hidden=true}
+    showMail(false)}
+  catch(err){if(seq!==mvSeq)return;if(err.signin)return showLogin(err.message);$("mvMsg").className="mv-msg err";$("mvMsg").textContent=err.message}
+}
+function closeMail(){mvSeq++;$("mv").classList.remove("on");$("mvFrame").srcdoc="";$("mvFrame").hidden=true;if(!$("sheet").classList.contains("on"))document.body.style.overflow=""}
+$("mvClose").addEventListener("click",closeMail);
+$("mvHead").addEventListener("click",e=>{if(e.target.id==="mvImg"&&mvData)showMail(true)});
 
 /* ---------- start ---------- */
 if(TOKEN)enter();else showLogin("");
